@@ -12,9 +12,6 @@ from email.mime.text import MIMEText
 from email.mime.multipart import MIMEMultipart
 from datetime import datetime
 from dotenv import load_dotenv
-import random
-import argparse
-import json
 import os
 import re
 import random
