@@ -10,7 +10,7 @@ This is because linkedin.py requires Selenium + Chrome and X11 display sharing.
 To start: cd /path/to/linkedin_noban && venv/bin/python3 trigger.py
 """
 
-from flask import Flask, jsonify
+from flask import Flask, jsonify, request
 import subprocess
 import sys
 import os
@@ -22,6 +22,7 @@ import glob
 app = Flask(__name__)
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 SEEN_JOBS_FILE = os.path.join(BASE_DIR, "seen_jobs.json")
+CONFIG_FILE = os.path.join(BASE_DIR, "config.json")
 
 
 def get_python_path():
@@ -86,7 +87,47 @@ def status():
         "python_exists": os.path.isfile(python_path),
         "latest_csv": os.path.basename(csv_path) if csv_path else None,
         "seen_jobs_file": SEEN_JOBS_FILE,
+        "config_file": CONFIG_FILE,
     })
+
+
+@app.route("/get-config")
+def get_config():
+    """Returns the current configuration from config.json."""
+    try:
+        if os.path.isfile(CONFIG_FILE):
+            with open(CONFIG_FILE, "r", encoding="utf-8") as f:
+                config = json.load(f)
+                return jsonify(config)
+    except Exception as e:
+        return jsonify({"error": str(e)}), 500
+    return jsonify({"error": "Config file not found"}), 404
+
+
+@app.route("/update-config", methods=["POST"])
+def update_config():
+    """Updates config.json with new values."""
+    new_data = request.json
+    if not new_data:
+        return jsonify({"status": "error", "message": "No JSON data provided"}), 400
+
+    try:
+        # Load existing config to merge (optional, but safer)
+        current_config = {}
+        if os.path.isfile(CONFIG_FILE):
+            with open(CONFIG_FILE, "r", encoding="utf-8") as f:
+                current_config = json.load(f)
+
+        # Update values
+        current_config.update(new_data)
+
+        # Save back
+        with open(CONFIG_FILE, "w", encoding="utf-8") as f:
+            json.dump(current_config, f, ensure_ascii=False, indent=2)
+
+        return jsonify({"status": "success", "message": "Configuration updated!", "config": current_config})
+    except Exception as e:
+        return jsonify({"status": "error", "message": str(e)}), 500
 
 
 @app.route("/run-scraper")
@@ -115,8 +156,21 @@ def run_scraper():
         if "DISPLAY" not in env:
             env["DISPLAY"] = ":0"
 
+        # Build arguments from query params if provided
+        cmd = [python_path, script_path]
+        if request.args.get("keyword"):
+            cmd.extend(["--keyword", request.args.get("keyword")])
+        if request.args.get("countries"):
+            cmd.extend(["--countries", request.args.get("countries")])
+        if request.args.get("date"):
+            cmd.extend(["--date", request.args.get("date")])
+        if request.args.get("experience"):
+            cmd.extend(["--experience", request.args.get("experience")])
+        if request.args.get("workplace"):
+            cmd.extend(["--workplace", request.args.get("workplace")])
+
         proc = subprocess.Popen(
-            [python_path, script_path],
+            cmd,
             cwd=BASE_DIR,
             env=env,
             # Do not use start_new_session=True — it breaks the DISPLAY env inheritance.
@@ -127,6 +181,7 @@ def run_scraper():
             "pid": proc.pid,
             "python": python_path,
             "script": script_path,
+            "command": " ".join(cmd),
             "display": env.get("DISPLAY", "None")
         })
     except Exception as e:

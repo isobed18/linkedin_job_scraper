@@ -12,27 +12,46 @@ from email.mime.text import MIMEText
 from email.mime.multipart import MIMEMultipart
 from datetime import datetime
 from dotenv import load_dotenv
+import random
+import argparse
+import json
 import os
 import re
 import random
 
 load_dotenv()
 
-# --- CONFIG ---
-JOB_KEYWORD = "bilgisayar mühendisliği staj"
-COUNTRIES = ["Turkey"]
-DATE_POSTED = "any"
-EXPERIENCE_LEVELS = ["1"]
-WORKPLACE_TYPES = []
+# --- CONFIG LOADING ---
+def load_config():
+    config_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "config.json")
+    if os.path.exists(config_path):
+        with open(config_path, "r", encoding="utf-8") as f:
+            return json.load(f)
+    return {
+        "JOB_KEYWORD": "bilgisayar mühendisliği staj",
+        "COUNTRIES": ["Turkey"],
+        "DATE_POSTED": "any",
+        "EXPERIENCE_LEVELS": ["1"],
+        "WORKPLACE_TYPES": []
+    }
 
-# DATE_POSTED codes:            # EXPERIENCE_LEVELS codes:          # WORKPLACE_TYPES codes:
-# "any" = Any time              # [] = All levels                   # [] = All types
-# "24h" = Past 24 hours         # ["1"] = Internship                # ["1"] = On-site
-# "week" = Past week            # ["2"] = Entry level               # ["2"] = Remote
-# "month" = Past month          # ["3"] = Associate                 # ["3"] = Hybrid
-                                # ["4"] = Mid-Senior level
-                                # ["5"] = Director
-                                # ["6"] = Executive
+# --- CLI ARGUMENTS ---
+parser = argparse.ArgumentParser(description="LinkedIn Job Scraper CLI")
+parser.add_argument("--keyword", type=str, help="Job keyword to search")
+parser.add_argument("--countries", type=str, help="Countries (comma-separated)")
+parser.add_argument("--date", type=str, help="Date posted (any, 24h, week, month)")
+parser.add_argument("--experience", type=str, help="Experience levels (comma-separated, e.g. 1,2)")
+parser.add_argument("--workplace", type=str, help="Workplace types (comma-separated, e.g. 1,2,3)")
+args = parser.parse_args()
+
+# --- INITIALIZE CONFIG ---
+default_config = load_config()
+
+JOB_KEYWORD = args.keyword if args.keyword else default_config.get("JOB_KEYWORD")
+COUNTRIES = args.countries.split(",") if args.countries else default_config.get("COUNTRIES")
+DATE_POSTED = args.date if args.date else default_config.get("DATE_POSTED")
+EXPERIENCE_LEVELS = args.experience.split(",") if args.experience else default_config.get("EXPERIENCE_LEVELS")
+WORKPLACE_TYPES = args.workplace.split(",") if args.workplace else default_config.get("WORKPLACE_TYPES")
 
 # --- EMAIL ---
 SENDER_EMAIL = os.getenv("SENDER_EMAIL")

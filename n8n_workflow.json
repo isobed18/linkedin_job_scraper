@@ -378,6 +378,178 @@
           "name": "Telegram Bot"
         }
       }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "check-config-cmd",
+              "leftValue": "={{ $json.message?.text || '' }}",
+              "rightValue": "/config",
+              "operator": {
+                "type": "string",
+                "operation": "startsWith"
+              }
+            },
+            {
+              "id": "check-set-cmd",
+              "leftValue": "={{ $json.message?.text || '' }}",
+              "rightValue": "/set_",
+              "operator": {
+                "type": "string",
+                "operation": "startsWith"
+              }
+            }
+          ],
+          "combinator": "or"
+        },
+        "options": {}
+      },
+      "id": "node-is-config-cmd",
+      "name": "⚙️ Yapılandırma Komutu Mu?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [220, 900]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "check-view",
+              "leftValue": "={{ $json.message?.text }}",
+              "rightValue": "/config",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "node-config-view-or-set",
+      "name": "👀 Görüntüle mi ✏️ Güncelle mi?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [440, 900]
+    },
+    {
+      "parameters": {
+        "url": "http://host.docker.internal:8000/get-config",
+        "method": "GET",
+        "options": {}
+      },
+      "id": "node-api-get-config",
+      "name": "📥 API: Yapılandırmayı Getir",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [660, 840]
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $env.TELEGRAM_CHAT_ID }}",
+        "text": "={{ '⚙️ *MEVCUT YAPILANDIRMA*\\n\\n' + '🔍 *Kelime:* ' + $json.JOB_KEYWORD + '\\n📍 *Ülkeler:* ' + $json.COUNTRIES.join(', ') + '\\n📅 *Tarih:* ' + $json.DATE_POSTED + '\\n🎓 *Tecrübe:* ' + $json.EXPERIENCE_LEVELS.join(', ') + '\\n🏢 *Çalışma Şekli:* ' + $json.WORKPLACE_TYPES.join(', ') + '\\n\\n💡 İpucu: Ayarları değiştirmek için /set_keyword [değer] komutunu kullanın.' }}",
+        "additionalFields": {
+          "parse_mode": "Markdown"
+        }
+      },
+      "id": "node-tg-msg-config",
+      "name": "📱 TG: Yapılandırmayı Göster",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [880, 840],
+      "credentials": {
+        "telegramApi": {
+          "id": "telegram-creds",
+          "name": "Telegram Bot"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const results = [];\nfor (const item of $input.all()) {\n  const text = item.json.message?.text || '';\n  \n  // Regex to match /set_key value\n  const match = text.match(/^\\/set_(\\w+)\\s+(.+)$/);\n  if (match) {\n    const key = match[1].toUpperCase(); // Anahtar ismini büyük harfe çevir\n    let value = match[2];\n    \n    // Liste bekleyen anahtarları ayır\n    if (['COUNTRIES', 'EXPERIENCE_LEVELS', 'WORKPLACE_TYPES'].includes(key)) {\n      value = value.split(',').map(v => v.trim());\n    }\n    \n    results.push({ json: { [key]: value } });\n  }\n}\nreturn results;"
+      },
+      "id": "node-parse-tg-set",
+      "name": "📋 TG Set Komutunu Çözümle",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [660, 1000]
+    },
+    {
+      "parameters": {},
+      "id": "node-manual-set-trigger",
+      "name": "🖱️ Manuel Yapılandırma Güncelle",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [440, 1160]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "assign-key",
+              "name": "JOB_KEYWORD",
+              "value": "Yazılım Mühendisi",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "node-manual-set-fields",
+      "name": "✏️ Alanları Düzenle",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [660, 1160]
+    },
+    {
+      "parameters": {
+        "url": "http://host.docker.internal:8000/update-config",
+        "method": "POST",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json) }}",
+        "options": {}
+      },
+      "id": "node-api-update-config",
+      "name": "📤 API: Yapılandırmayı Güncelle",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [950, 1080]
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $env.TELEGRAM_CHAT_ID }}",
+        "text": "={{ '✅ *YAPILANDIRMA GÜNCELLENDİ*\\n\\nYeni ayarlar uygulandı ve config.json dosyasına kaydedildi.' }}",
+        "additionalFields": {
+          "parse_mode": "Markdown"
+        }
+      },
+      "id": "node-tg-msg-confirm",
+      "name": "📱 TG: Güncellemeyi Onayla",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [1170, 1080],
+      "credentials": {
+        "telegramApi": {
+          "id": "telegram-creds",
+          "name": "Telegram Bot"
+        }
+      }
     }
   ],
   "connections": {
@@ -456,7 +628,44 @@
     "🔍 Is /approve command?": {
       "main": [
         [{ "node": "📋 Extract Approval ID", "type": "main", "index": 0 }],
+        [{ "node": "⚙️ Yapılandırma Komutu Mu?", "type": "main", "index": 0 }]
+      ]
+    },
+    "⚙️ Yapılandırma Komutu Mu?": {
+      "main": [
+        [{ "node": "👀 Görüntüle mi ✏️ Güncelle mi?", "type": "main", "index": 0 }],
         [{ "node": "❓ Unknown Command", "type": "main", "index": 0 }]
+      ]
+    },
+    "👀 Görüntüle mi ✏️ Güncelle mi?": {
+      "main": [
+        [{ "node": "📥 API: Yapılandırmayı Getir", "type": "main", "index": 0 }],
+        [{ "node": "📋 TG Set Komutunu Çözümle", "type": "main", "index": 0 }]
+      ]
+    },
+    "📥 API: Yapılandırmayı Getir": {
+      "main": [
+        [{ "node": "📱 TG: Yapılandırmayı Göster", "type": "main", "index": 0 }]
+      ]
+    },
+    "📋 TG Set Komutunu Çözümle": {
+      "main": [
+        [{ "node": "📤 API: Yapılandırmayı Güncelle", "type": "main", "index": 0 }]
+      ]
+    },
+    "🖱️ Manuel Yapılandırma Güncelle": {
+      "main": [
+        [{ "node": "✏️ Alanları Düzenle", "type": "main", "index": 0 }]
+      ]
+    },
+    "✏️ Alanları Düzenle": {
+      "main": [
+        [{ "node": "📤 API: Yapılandırmayı Güncelle", "type": "main", "index": 0 }]
+      ]
+    },
+    "📤 API: Yapılandırmayı Güncelle": {
+      "main": [
+        [{ "node": "📱 TG: Güncellemeyi Onayla", "type": "main", "index": 0 }]
       ]
     },
     "📋 Extract Approval ID": {

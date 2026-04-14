@@ -378,6 +378,178 @@
           "name": "Telegram Bot"
         }
       }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "check-config-cmd",
+              "leftValue": "={{ $json.message?.text || '' }}",
+              "rightValue": "/config",
+              "operator": {
+                "type": "string",
+                "operation": "startsWith"
+              }
+            },
+            {
+              "id": "check-set-cmd",
+              "leftValue": "={{ $json.message?.text || '' }}",
+              "rightValue": "/set_",
+              "operator": {
+                "type": "string",
+                "operation": "startsWith"
+              }
+            }
+          ],
+          "combinator": "or"
+        },
+        "options": {}
+      },
+      "id": "node-is-config-cmd",
+      "name": "⚙️ Is Config Command?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [220, 900]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "check-view",
+              "leftValue": "={{ $json.message?.text }}",
+              "rightValue": "/config",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "node-config-view-or-set",
+      "name": "👀 View or ✏️ Set?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [440, 900]
+    },
+    {
+      "parameters": {
+        "url": "http://host.docker.internal:8000/get-config",
+        "method": "GET",
+        "options": {}
+      },
+      "id": "node-api-get-config",
+      "name": "📥 API: Get Config",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [660, 840]
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $env.TELEGRAM_CHAT_ID }}",
+        "text": "={{ '⚙️ *CURRENT CONFIGURATION*\\n\\n' + '🔍 *Keyword:* ' + $json.JOB_KEYWORD + '\\n📍 *Countries:* ' + $json.COUNTRIES.join(', ') + '\\n📅 *Date:* ' + $json.DATE_POSTED + '\\n🎓 *Experience:* ' + $json.EXPERIENCE_LEVELS.join(', ') + '\\n🏢 *Workplace:* ' + $json.WORKPLACE_TYPES.join(', ') + '\\n\\n💡 Tip: Use /set_keyword [value] to change settings.' }}",
+        "additionalFields": {
+          "parse_mode": "Markdown"
+        }
+      },
+      "id": "node-tg-msg-config",
+      "name": "📱 TG: Show Config",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [880, 840],
+      "credentials": {
+        "telegramApi": {
+          "id": "telegram-creds",
+          "name": "Telegram Bot"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const results = [];\nfor (const item of $input.all()) {\n  const text = item.json.message?.text || '';\n  \n  // Regex to match /set_key value\n  const match = text.match(/^\\/set_(\\w+)\\s+(.+)$/);\n  if (match) {\n    const key = match[1].toUpperCase(); // Enforce uppercase for mapping\n    let value = match[2];\n    \n    // Handle comma-separated lists for specific keys\n    if (['COUNTRIES', 'EXPERIENCE_LEVELS', 'WORKPLACE_TYPES'].includes(key)) {\n      value = value.split(',').map(v => v.trim());\n    }\n    \n    results.push({ json: { [key]: value } });\n  }\n}\nreturn results;"
+      },
+      "id": "node-parse-tg-set",
+      "name": "📋 Parse TG Set Command",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [660, 1000]
+    },
+    {
+      "parameters": {},
+      "id": "node-manual-set-trigger",
+      "name": "🖱️ Manual Config Set",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [440, 1160]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "assign-key",
+              "name": "JOB_KEYWORD",
+              "value": "Software Engineer",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "node-manual-set-fields",
+      "name": "✏️ Set Config Fields",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [660, 1160]
+    },
+    {
+      "parameters": {
+        "url": "http://host.docker.internal:8000/update-config",
+        "method": "POST",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json) }}",
+        "options": {}
+      },
+      "id": "node-api-update-config",
+      "name": "📤 API: Update Config",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [950, 1080]
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $env.TELEGRAM_CHAT_ID }}",
+        "text": "={{ '✅ *CONFIGURATION UPDATED*\\n\\nNew settings applied and saved to config.json.' }}",
+        "additionalFields": {
+          "parse_mode": "Markdown"
+        }
+      },
+      "id": "node-tg-msg-confirm",
+      "name": "📱 TG: Confirm Update",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [1170, 1080],
+      "credentials": {
+        "telegramApi": {
+          "id": "telegram-creds",
+          "name": "Telegram Bot"
+        }
+      }
     }
   ],
   "connections": {
@@ -456,7 +628,44 @@
     "🔍 Is /approve command?": {
       "main": [
         [{ "node": "📋 Extract Approval ID", "type": "main", "index": 0 }],
+        [{ "node": "⚙️ Is Config Command?", "type": "main", "index": 0 }]
+      ]
+    },
+    "⚙️ Is Config Command?": {
+      "main": [
+        [{ "node": "👀 View or ✏️ Set?", "type": "main", "index": 0 }],
         [{ "node": "❓ Unknown Command", "type": "main", "index": 0 }]
+      ]
+    },
+    "👀 View or ✏️ Set?": {
+      "main": [
+        [{ "node": "📥 API: Get Config", "type": "main", "index": 0 }],
+        [{ "node": "📋 Parse TG Set Command", "type": "main", "index": 0 }]
+      ]
+    },
+    "📥 API: Get Config": {
+      "main": [
+        [{ "node": "📱 TG: Show Config", "type": "main", "index": 0 }]
+      ]
+    },
+    "📋 Parse TG Set Command": {
+      "main": [
+        [{ "node": "📤 API: Update Config", "type": "main", "index": 0 }]
+      ]
+    },
+    "🖱️ Manual Config Set": {
+      "main": [
+        [{ "node": "✏️ Set Config Fields", "type": "main", "index": 0 }]
+      ]
+    },
+    "✏️ Set Config Fields": {
+      "main": [
+        [{ "node": "📤 API: Update Config", "type": "main", "index": 0 }]
+      ]
+    },
+    "📤 API: Update Config": {
+      "main": [
+        [{ "node": "📱 TG: Confirm Update", "type": "main", "index": 0 }]
       ]
     },
     "📋 Extract Approval ID": {

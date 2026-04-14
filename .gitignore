@@ -4,6 +4,7 @@ venv/
 *.csv
 chrome_profile/
 seen_jobs.json
+cv_profile.json
 
 *.pyc
 trigger_api.log

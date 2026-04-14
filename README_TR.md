@@ -17,10 +17,13 @@ Bu proje, LinkedIn iş ilanlarını otomatik olarak çekip yerel bir dil modeli 
 
 ## Hızlı Kurulum
 
-1. **Repoyu klonlayın:**
+1. **Repoyu klonlayın, sanal ortam oluşturun ve gereksinimleri yükleyin:**
    ```bash
    git clone https://github.com/isobed18/linkedin_job_scraper.git
    cd linkedin_job_scraper
+   python3 -m venv venv
+   source venv/bin/activate
+   pip install -r requirements.txt
    ```
 
 2. **Çevre Değişkenleri Set Edin (.env):**
