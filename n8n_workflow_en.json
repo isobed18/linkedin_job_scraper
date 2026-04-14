@@ -127,7 +127,7 @@
         "method": "POST",
         "sendBody": true,
         "specifyBody": "json",
-        "jsonBody": "={{ JSON.stringify({ model: 'qwen2.5:14b', messages: [ { role: 'system', content: $json.system_prompt }, { role: 'user', content: $json.user_prompt } ], stream: false, format: 'json' }) }}",
+        "jsonBody": "={{ JSON.stringify({ model: $env.OLLAMA_MODEL || 'qwen2.5:14b', messages: [ { role: 'system', content: $json.system_prompt }, { role: 'user', content: $json.user_prompt } ], stream: false, format: 'json' }) }}",
         "options": {
           "timeout": 180000
         }
@@ -330,7 +330,7 @@
         "method": "POST",
         "sendBody": true,
         "specifyBody": "json",
-        "jsonBody": "={{ JSON.stringify({ model: 'qwen2.5:14b', messages: [ { role: 'system', content: 'You are a career advisor. Write a final cold email for the user. Tone: friendly, concise, professional. ONLY output the email text.' }, { role: 'user', content: 'Job URL: ' + $json.job_url + ' – Write the final cold email for this application.' } ], stream: false }) }}",
+        "jsonBody": "={{ JSON.stringify({ model: $env.OLLAMA_MODEL || 'qwen2.5:14b', messages: [ { role: 'system', content: 'You are a career advisor. Write a final cold email for the user. Tone: friendly, concise, professional. ONLY output the email text.' }, { role: 'user', content: 'Job URL: ' + $json.job_url + ' – Write the final cold email for this application.' } ], stream: false }) }}",
         "options": {
           "timeout": 180000
         }

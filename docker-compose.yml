@@ -18,6 +18,7 @@ services:
       - N8N_RUNNERS_TIMEOUT=300
       - WEBHOOK_URL=http://localhost:5678/
       - TELEGRAM_CHAT_ID=${TELEGRAM_CHAT_ID}
+      - OLLAMA_MODEL=${OLLAMA_MODEL}
       # $env.XXX erişimine izin ver
       - N8N_BLOCK_ENV_ACCESS_IN_NODE=false
 

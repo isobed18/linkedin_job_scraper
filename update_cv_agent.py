@@ -24,7 +24,13 @@ def read_pdf(file_path):
 
 
 def generate_cv_json(cv_text):
-    print("🤖 Agent is running... Ollama (qwen2.5:14b) is analyzing the CV...")
+    # Model Name: Use OLLAMA_MODEL from .env or default to qwen2.5:14b
+    import os
+    from dotenv import load_dotenv
+    load_dotenv()
+    target_model = os.getenv("OLLAMA_MODEL", "qwen2.5:14b")
+    
+    print(f"🤖 Agent is running... Ollama ({target_model}) is analyzing the CV...")
     
     # Expected JSON schema (used as a draft/template for the model)
     json_schema = {
@@ -76,7 +82,7 @@ def generate_cv_json(cv_text):
     )
 
     payload = {
-        "model": "qwen2.5:14b",
+        "model": target_model,
         "messages": [
             {"role": "system", "content": system_prompt},
             {"role": "user", "content": f"Here is the CV Text:\n\n{cv_text}"}

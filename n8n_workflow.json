@@ -1,5 +1,5 @@
 {
-  "name": "LinkedIn Job Pipeline – Scrape → LLM Filter → Telegram",
+  "name": "LinkedIn Job Pipeline – Production (TR & EN Synchronized)",
   "nodes": [
     {
       "parameters": {
@@ -13,13 +13,10 @@
         }
       },
       "id": "node-schedule-trigger",
-      "name": "⏰ Her Sabah 09:00 Çalış",
+      "name": "⏰ Run Every Morning 09:00",
       "type": "n8n-nodes-base.scheduleTrigger",
       "typeVersion": 1.2,
-      "position": [
-        0,
-        300
-      ]
+      "position": [0, 300]
     },
     {
       "parameters": {
@@ -27,13 +24,10 @@
         "options": {}
       },
       "id": "node-run-scraper",
-      "name": "🚀 Scraper'ı Başlat",
+      "name": "🚀 Trigger Scraper",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
-      "position": [
-        240,
-        300
-      ]
+      "position": [240, 300]
     },
     {
       "parameters": {
@@ -41,13 +35,10 @@
         "value": 300
       },
       "id": "node-wait-scraper",
-      "name": "⏳ 5 dk Bekle (Scraping)",
+      "name": "⏳ Wait 5 min (Scraping)",
       "type": "n8n-nodes-base.wait",
       "typeVersion": 1,
-      "position": [
-        460,
-        300
-      ],
+      "position": [460, 300],
       "webhookId": "wait-scraper-done"
     },
     {
@@ -56,13 +47,10 @@
         "options": {}
       },
       "id": "node-get-new-jobs",
-      "name": "📥 Yeni İşleri Çek",
+      "name": "📥 Fetch New Jobs",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
-      "position": [
-        680,
-        300
-      ]
+      "position": [680, 300]
     },
     {
       "parameters": {
@@ -88,28 +76,22 @@
         "options": {}
       },
       "id": "node-check-jobs-exist",
-      "name": "🔍 Yeni İş Var mı?",
+      "name": "🔍 Any New Jobs?",
       "type": "n8n-nodes-base.if",
       "typeVersion": 2,
-      "position": [
-        900,
-        300
-      ]
+      "position": [900, 300]
     },
     {
       "parameters": {
         "chatId": "={{ $env.TELEGRAM_CHAT_ID }}",
-        "text": "😴 LinkedIn scraper çalıştı ama bugün yeni iş ilanı bulunamadı.",
+        "text": "😴 LinkedIn scraper executed, but no new jobs were found today.",
         "additionalFields": {}
       },
       "id": "node-no-jobs-notify",
-      "name": "📭 Yeni İş Yok Bildirimi",
+      "name": "📭 Notify No New Jobs",
       "type": "n8n-nodes-base.telegram",
       "typeVersion": 1.2,
-      "position": [
-        1120,
-        480
-      ],
+      "position": [1120, 480],
       "credentials": {
         "telegramApi": {
           "id": "telegram-creds",
@@ -124,26 +106,20 @@
         "options": {}
       },
       "id": "node-split-jobs",
-      "name": "📋 Her İşi Ayır",
+      "name": "📋 Split Jobs Array",
       "type": "n8n-nodes-base.splitOut",
       "typeVersion": 1,
-      "position": [
-        1120,
-        300
-      ]
+      "position": [1120, 300]
     },
     {
       "parameters": {
-        "jsCode": "const job = $json;\n\nconst systemPrompt = `Sen bir iş başvurusu değerlendirme asistanısın.\n\nADAY PROFİLİ:\n- İsim: İshak\n- Eğitim: 3. sınıf Bilgisayar Mühendisliği öğrencisi\n- GPA: 3.2/4.0\n- İngilizce: B2/C1\n- Beceriler: Python, JavaScript, C++, Java, SQL, React, FastAPI, Docker, Git, Linux, PyTorch, LangChain, Selenium\n- İlgi alanları: Yapay Zeka, Makine Öğrenmesi, Backend, Otomasyon, Veri Mühendisliği\n- Tercih edilen konum: İstanbul, Ankara, Remote, Hybrid\n- Müsaitlik: Staj veya part-time\n\nGörevin:\n1. İş ilanını adayın profiliyle eşleştir\n2. Uygunluk skoru ver (0-100)\n3. Neden uygun/uygun değil açıkla\n4. Kişiselleştirilmiş cold email örneği yaz\n5. Başvuru önerileri listele\n\nKESİNLİKLE SADECE bu JSON formatında yanıt ver, başka hiçbir şey yazma:\n{\"score\": 75, \"verdict\": \"UYGUN\", \"match_reasons\": [\"neden1\", \"neden2\"], \"missing_skills\": [\"eksik1\"], \"cold_email\": {\"subject\": \"konu\", \"body\": \"email metni\"}, \"tips\": [\"öneri1\", \"öneri2\"]}`;\n\nconst userPrompt = `İŞ İLANI:\nBaşlık: ${job.job_title || 'Bilinmiyor'}\nŞirket: ${job.company_name || 'Bilinmiyor'}\nKonum: ${job.location || 'Bilinmiyor'}\nURL: ${job.job_url || ''}\n\nİŞ TANIMI:\n${(job.job_description || 'Açıklama yok').substring(0, 2500)}\n\nŞİRKET:\n${(job.company_description || 'Yok').substring(0, 800)}`;\n\nreturn [{\n  json: {\n    ...job,\n    system_prompt: systemPrompt,\n    user_prompt: userPrompt\n  }\n}];"
+        "jsCode": "const results = [];\nfor (const item of $input.all()) {\n  const job = item.json.jobs || item.json.new_jobs || item.json;\n  const cvText = item.json.cv_data || job.cv_data || 'CV Not Provided';\n  \n  const systemPrompt = `You are an expert career advisor and job application assistant.\\n\\nCANDIDATE CV PROFILE:\\n${cvText}\\n\\nYour Task:\\n1. Evaluate the match between the candidate's CV and the provided job description.\\n2. Provide a match score (0-100).\\n3. Explain the verdict (why it's a good/bad match based on the CV vs Job Match).\\n4. Write a personalized cold email draft targeting the recruiter/hiring manager based on the CV details.\\n5. List actionable application tips.\\n\\nSTRICT RULE: You MUST answer ONLY in this exact JSON format. No extra text, no markdown wrapping, just valid JSON:\\n{\"score\": 75, \"verdict\": \"GOOD MATCH\", \"match_reasons\": [\"reason1\", \"reason2\"], \"missing_skills\": [\"missing_skill1\"], \"cold_email\": {\"subject\": \"subject line text\", \"body\": \"email body text\"}, \"tips\": [\"tip1\", \"tip2\"]}`;\n\n  const userPrompt = `JOB DETAILS:\\nTitle: ${job.job_title || 'Unknown'}\\nCompany: ${job.company_name || 'Unknown'}\\nLocation: ${job.location || 'Unknown'}\\nURL: ${job.job_url || ''}\\n\\nJOB DESCRIPTION:\\n${(job.job_description || 'No description').substring(0, 2500)}\\n\\nCOMPANY DESCRIPTION:\\n${(job.company_description || 'No details').substring(0, 800)}`;\n\n  results.push({\n    json: {\n      ...job,\n      system_prompt: systemPrompt,\n      user_prompt: userPrompt\n    }\n  });\n}\nreturn results;"
       },
       "id": "node-prepare-prompt",
-      "name": "✍️ LLM Prompt Hazırla",
+      "name": "✍️ Prepare LLM Prompt",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
-      "position": [
-        1340,
-        300
-      ]
+      "position": [1340, 300]
     },
     {
       "parameters": {
@@ -151,32 +127,26 @@
         "method": "POST",
         "sendBody": true,
         "specifyBody": "json",
-        "jsonBody": "={{ JSON.stringify({ model: 'qwen2.5:14b', messages: [ { role: 'system', content: $json.system_prompt }, { role: 'user', content: $json.user_prompt } ], stream: false, format: 'json' }) }}",
+        "jsonBody": "={{ JSON.stringify({ model: $env.OLLAMA_MODEL || 'qwen2.5:14b', messages: [ { role: 'system', content: $json.system_prompt }, { role: 'user', content: $json.user_prompt } ], stream: false, format: 'json' }) }}",
         "options": {
           "timeout": 180000
         }
       },
       "id": "node-ollama-analyze",
-      "name": "🤖 Ollama – İş Analizi",
+      "name": "🤖 Ollama - Analyze Job",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
-      "position": [
-        1560,
-        300
-      ]
+      "position": [1560, 300]
     },
     {
       "parameters": {
-        "jsCode": "const ollamaResponse = $json;\n// Prompt node'undan orijinal job verisini al\nconst originalJob = $('✍️ LLM Prompt Hazırla').first().json;\n\nlet analysis = {};\ntry {\n  const rawContent = ollamaResponse.message?.content || '{}';\n  // Bazı modeller JSON'u markdown içinde wrap eder, temizle\n  const cleaned = rawContent.replace(/```json\\n?/g, '').replace(/```\\n?/g, '').trim();\n  const jsonMatch = cleaned.match(/\\{[\\s\\S]*\\}/);\n  if (jsonMatch) {\n    analysis = JSON.parse(jsonMatch[0]);\n  }\n} catch (e) {\n  analysis = {\n    score: 0,\n    verdict: 'PARSE HATASI',\n    match_reasons: ['LLM yanıtı parse edilemedi: ' + e.message],\n    missing_skills: [],\n    cold_email: { subject: '', body: '' },\n    tips: []\n  };\n}\n\nreturn [{\n  json: {\n    job_title: originalJob.job_title,\n    company_name: originalJob.company_name,\n    location: originalJob.location,\n    job_url: originalJob.job_url,\n    score: Number(analysis.score) || 0,\n    verdict: analysis.verdict || 'BELİRSİZ',\n    match_reasons: analysis.match_reasons || [],\n    missing_skills: analysis.missing_skills || [],\n    cold_email_subject: analysis.cold_email?.subject || '',\n    cold_email_body: analysis.cold_email?.body || '',\n    tips: analysis.tips || []\n  }\n}];"
+        "jsCode": "const results = [];\nconst ollamaItems = $input.all();\nconst promptItems = $(\"✍️ Prepare LLM Prompt\").all();\n\nfor (let i = 0; i < ollamaItems.length; i++) {\n  const ollamaResponse = ollamaItems[i].json;\n  const originalJob = promptItems[i]?.json || {};\n\n  let analysis = {};\n  try {\n    const rawContent = ollamaResponse.message?.content || '{}';\n    const cleaned = rawContent.replace(/```json\\n?/g, '').replace(/```\\n?/g, '').trim();\n    const jsonMatch = cleaned.match(/\\{[\\s\\S]*\\}/);\n    if (jsonMatch) {\n      analysis = JSON.parse(jsonMatch[0]);\n    } else {\n      throw new Error(\"No JSON found.\");\n    }\n  } catch (e) {\n    analysis = {\n      score: 0,\n      verdict: 'PARSE ERROR',\n      match_reasons: ['LLM output parsing failed: ' + e.message],\n      missing_skills: [],\n      cold_email: { subject: '', body: '' },\n      tips: []\n    };\n  }\n\n  results.push({\n    json: {\n      ...originalJob,\n      score: Number(analysis.score) || 0,\n      verdict: analysis.verdict || 'UNKNOWN',\n      match_reasons: analysis.match_reasons || [],\n      missing_skills: analysis.missing_skills || [],\n      cold_email_subject: analysis.cold_email?.subject || '',\n      cold_email_body: analysis.cold_email?.body || '',\n      tips: analysis.tips || []\n    }\n  });\n}\nreturn results;"
       },
       "id": "node-parse-analysis",
-      "name": "📊 Analizi Parse Et",
+      "name": "📊 Parse LLM Analysis",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
-      "position": [
-        1780,
-        300
-      ]
+      "position": [1780, 300]
     },
     {
       "parameters": {
@@ -202,30 +172,24 @@
         "options": {}
       },
       "id": "node-filter-score",
-      "name": "⭐ Skor ≥ 50?",
+      "name": "⭐ Score >= 50?",
       "type": "n8n-nodes-base.if",
       "typeVersion": 2,
-      "position": [
-        2000,
-        300
-      ]
+      "position": [2000, 300]
     },
     {
       "parameters": {
         "chatId": "={{ $env.TELEGRAM_CHAT_ID }}",
-        "text": "={{ '🎯 *YENİ UYGUN İŞ İLANI*\\n\\n' + '📌 *' + $json.job_title + '*\\n' + '🏢 ' + $json.company_name + '\\n' + '📍 ' + $json.location + '\\n\\n' + '⭐ *Uygunluk: ' + $json.score + '/100* → ' + $json.verdict + '\\n\\n' + '✅ *Güçlü Yanlar:*\\n' + ($json.match_reasons || []).map(r => '• ' + r).join('\\n') + '\\n\\n' + ($json.missing_skills && $json.missing_skills.length > 0 ? '⚠️ *Eksik:* ' + $json.missing_skills.join(', ') + '\\n\\n' : '') + '💡 *Öneriler:*\\n' + ($json.tips || []).map(t => '• ' + t).join('\\n') + '\\n\\n' + '📧 Email konusu: ' + $json.cold_email_subject + '\\n\\n' + '🔗 ' + $json.job_url }}",
+        "text": "={{ '🎯 *NEW SUITABLE JOB MATCH*\\n\\n' + '📌 *' + $json.job_title + '*\\n' + '🏢 ' + $json.company_name + '\\n' + '📍 ' + $json.location + '\\n\\n' + '⭐ *Match Score: ' + $json.score + '/100* → ' + $json.verdict + '\\n\\n' + '✅ *Strengths:*\\n' + ($json.match_reasons || []).map(r => '• ' + r).join('\\n') + '\\n\\n' + ($json.missing_skills && $json.missing_skills.length > 0 ? '⚠️ *Missing Skills:* ' + $json.missing_skills.join(', ') + '\\n\\n' : '') + '💡 *Recommendations:*\\n' + ($json.tips || []).map(t => '• ' + t).join('\\n') + '\\n\\n' + '📧 *Subject:* ' + $json.cold_email_subject + '\\n\\n' + '🔗 *[BAŞVURU LİNKİ](' + $json.job_url + ')*' }}",
         "additionalFields": {
           "parse_mode": "Markdown"
         }
       },
       "id": "node-telegram-job-notify",
-      "name": "📱 Telegram – İş Bildirimi",
+      "name": "📱 Telegram - Job Alert",
       "type": "n8n-nodes-base.telegram",
       "typeVersion": 1.2,
-      "position": [
-        2220,
-        160
-      ],
+      "position": [2220, 160],
       "credentials": {
         "telegramApi": {
           "id": "telegram-creds",
@@ -236,17 +200,16 @@
     {
       "parameters": {
         "chatId": "={{ $env.TELEGRAM_CHAT_ID }}",
-        "text": "={{ '📧 *EMAIL TASLAK* – ' + $json.job_title + ' @ ' + $json.company_name + '\\n\\nKonu: ' + $json.cold_email_subject + '\\n\\n' + $json.cold_email_body + '\\n\\nOnay: /approve_' + ($json.job_url.match(/\\/jobs\\/view\\/(\\d+)/) ? $json.job_url.match(/\\/jobs\\/view\\/(\\d+)/)[1] : 'xxx') }}",
-        "additionalFields": {}
+        "text": "={{ '📧 *COLD EMAIL DRAFT*\\n└ ' + $json.job_title + ' @ ' + $json.company_name + '\\n\\n*Subject:* ' + $json.cold_email_subject + '\\n\\n' + $json.cold_email_body + '\\n\\nReply with: /approve_' + ($json.job_url.match(/\\/jobs\\/view\\/(\\d+)/) ? $json.job_url.match(/\\/jobs\\/view\\/(\\d+)/)[1] : 'xxx') + ' to generate final email.' }}",
+        "additionalFields": {
+          "parse_mode": "Markdown"
+        }
       },
       "id": "node-telegram-email-draft",
-      "name": "📧 Telegram – Email Taslağı",
+      "name": "📧 Telegram - Cold Email Draft",
       "type": "n8n-nodes-base.telegram",
       "typeVersion": 1.2,
-      "position": [
-        2220,
-        300
-      ],
+      "position": [2220, 300],
       "credentials": {
         "telegramApi": {
           "id": "telegram-creds",
@@ -256,33 +219,47 @@
     },
     {
       "parameters": {
-        "jsCode": "const job = $json;\nconsole.log('Düşük skor (' + job.score + '/100): ' + job.job_title + ' @ ' + job.company_name);\nreturn [];"
+        "chatId": "={{ $env.TELEGRAM_CHAT_ID }}",
+        "text": "={{ '🗑️ *LOW SCORE (Filtered Out)*\\n\\n' + '📌 *' + $json.job_title + '*\\n🏢 ' + $json.company_name + '\\n⭐ Score: ' + $json.score + '/100\\n\\n❌ Reason: ' + ($json.match_reasons || []).join(', ') + '\\n\\n🔗 *[BAŞVURU LİNKİ](' + $json.job_url + ')*' }}",
+        "additionalFields": {
+          "parse_mode": "Markdown"
+        }
+      },
+      "id": "node-telegram-low-score",
+      "name": "📱 Telegram - Low Score Alert",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [2220, 600],
+      "credentials": {
+        "telegramApi": {
+          "id": "telegram-creds",
+          "name": "Telegram Bot"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const results = [];\nfor (const item of $input.all()) {\n  console.log(`Skipped low score (${item.json.score}/100): ${item.json.job_title}`);\n  results.push(item);\n}\nreturn results;"
       },
       "id": "node-skip-low-score",
-      "name": "🚫 Düşük Skor – Atla",
+      "name": "🚫 Skip Low Score",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
-      "position": [
-        2220,
-        440
-      ]
+      "position": [2440, 600]
     },
     {
       "parameters": {
         "chatId": "={{ $env.TELEGRAM_CHAT_ID }}",
-        "text": "={{ '✅ *Günlük Rapor Tamamlandı*\\n📅 ' + new Date().toLocaleDateString('tr-TR') }}",
+        "text": "={{ '✅ *Daily Report Completed*\\n📅 ' + new Date().toLocaleDateString('en-US') }}",
         "additionalFields": {
           "parse_mode": "Markdown"
         }
       },
       "id": "node-telegram-summary",
-      "name": "📊 Telegram – Günlük Özet",
+      "name": "📊 Telegram - Daily Summary",
       "type": "n8n-nodes-base.telegram",
       "typeVersion": 1.2,
-      "position": [
-        2440,
-        300
-      ],
+      "position": [2440, 300],
       "credentials": {
         "telegramApi": {
           "id": "telegram-creds",
@@ -292,19 +269,14 @@
     },
     {
       "parameters": {
-        "updates": [
-          "message"
-        ],
+        "updates": ["message"],
         "additionalFields": {}
       },
       "id": "node-telegram-webhook",
-      "name": "🤖 Telegram Bot Dinle",
+      "name": "🤖 Listen for Telegram Commands",
       "type": "n8n-nodes-base.telegramTrigger",
       "typeVersion": 1.1,
-      "position": [
-        0,
-        700
-      ],
+      "position": [0, 700],
       "webhookId": "telegram-bot-listener",
       "credentials": {
         "telegramApi": {
@@ -337,26 +309,20 @@
         "options": {}
       },
       "id": "node-check-approve",
-      "name": "🔍 /approve Komutu mu?",
+      "name": "🔍 Is /approve command?",
       "type": "n8n-nodes-base.if",
       "typeVersion": 2,
-      "position": [
-        220,
-        700
-      ]
+      "position": [220, 700]
     },
     {
       "parameters": {
-        "jsCode": "const text = $json.message?.text || '';\nconst match = text.match(/^\\/approve_(\\d+)/);\nconst jobId = match ? match[1] : null;\n\nif (!jobId) {\n  return [{ json: { error: 'Job ID bulunamadı', text: text } }];\n}\n\nreturn [{\n  json: {\n    job_id: jobId,\n    job_url: 'https://www.linkedin.com/jobs/view/' + jobId + '/',\n    approved: true,\n    approved_at: new Date().toISOString()\n  }\n}];"
+        "jsCode": "const results = [];\nfor (const item of $input.all()) {\n  const text = item.json.message?.text || '';\n  const match = text.match(/^\\/approve_(\\d+)/);\n  const jobId = match ? match[1] : null;\n\n  if (!jobId) {\n    results.push({ json: { error: 'Job ID not found', text: text } });\n    continue;\n  }\n\n  results.push({\n    json: {\n      job_id: jobId,\n      job_url: 'https://www.linkedin.com/jobs/view/' + jobId + '/',\n      approved: true,\n      approved_at: new Date().toISOString()\n    }\n  });\n}\nreturn results;"
       },
       "id": "node-extract-approve",
-      "name": "📋 Onay Bilgisini Çıkar",
+      "name": "📋 Extract Approval ID",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
-      "position": [
-        440,
-        640
-      ]
+      "position": [440, 640]
     },
     {
       "parameters": {
@@ -364,132 +330,48 @@
         "method": "POST",
         "sendBody": true,
         "specifyBody": "json",
-        "jsonBody": "={{ JSON.stringify({ model: 'qwen2.5:14b', messages: [ { role: 'system', content: 'Sen bir kariyer danışmanısın. Bilgisayar Mühendisliği 3. sınıf öğrencisi İshak adına cold email yaz. Beceriler: Python, FastAPI, Docker, LangChain, React. Samimi, kısa (150-200 kelime), profesyonel. SADECE email metnini yaz.' }, { role: 'user', content: 'İş URL: ' + $json.job_url + ' – Bu işe başvurmak için nihai cold email yaz.' } ], stream: false }) }}",
+        "jsonBody": "={{ JSON.stringify({ model: $env.OLLAMA_MODEL || 'qwen2.5:14b', messages: [ { role: 'system', content: 'You are a career advisor. Write a final cold email for the user. Tone: friendly, concise, professional. ONLY output the email text.' }, { role: 'user', content: 'Job URL: ' + $json.job_url + ' – Write the final cold email for this application.' } ], stream: false }) }}",
         "options": {
           "timeout": 180000
         }
       },
       "id": "node-generate-final-email",
-      "name": "✉️ Ollama – Final Email Oluştur",
+      "name": "✉️ Ollama - Generate Final Email",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
-      "position": [
-        660,
-        640
-      ]
+      "position": [660, 640]
     },
     {
       "parameters": {
         "chatId": "={{ $env.TELEGRAM_CHAT_ID }}",
-        "text": "={{ '✅ ONAYLANDI – Email Hazır!\\n\\n🔗 ' + $json.job_url + '\\n\\n' + ($json.message?.content || 'Email oluşturulamadı') + '\\n\\n📌 Kopyalayıp gönderebilirsin!' }}",
-        "additionalFields": {}
-      },
-      "id": "node-send-final-email",
-      "name": "📤 Telegram – Gönderilecek Email",
-      "type": "n8n-nodes-base.telegram",
-      "typeVersion": 1.2,
-      "position": [
-        880,
-        640
-      ],
-      "credentials": {
-        "telegramApi": {
-          "id": "telegram-creds",
-          "name": "Telegram Bot"
-        }
-      }
-    },
-    {
-      "parameters": {
-        "chatId": "={{ $env.TELEGRAM_CHAT_ID }}",
-        "text": "❓ Anlamadım. Kullanım:\n/approve_<jobId>  →  Cold email onayı",
-        "additionalFields": {}
-      },
-      "id": "node-unknown-command",
-      "name": "❓ Bilinmeyen Komut",
-      "type": "n8n-nodes-base.telegram",
-      "typeVersion": 1.2,
-      "position": [
-        440,
-        800
-      ],
-      "credentials": {
-        "telegramApi": {
-          "id": "telegram-creds",
-          "name": "Telegram Bot"
-        }
-      }
-    },
-    {
-      "parameters": {},
-      "id": "node-manual-trigger",
-      "name": "▶️ Test: Son İşleri Tekrar İncele",
-      "type": "n8n-nodes-base.manualTrigger",
-      "typeVersion": 1,
-      "position": [
-        220,
-        100
-      ]
-    },
-    {
-      "parameters": {
-        "url": "http://host.docker.internal:8000/jobs",
-        "options": {}
-      },
-      "id": "node-get-all-jobs",
-      "name": "📥 Tüm İşleri Çek (Test)",
-      "type": "n8n-nodes-base.httpRequest",
-      "typeVersion": 4.2,
-      "position": [
-        440,
-        100
-      ]
-    },
-    {
-      "parameters": {
-        "fieldToSplitOut": "jobs",
-        "include": "allOtherFields",
-        "options": {}
-      },
-      "id": "node-split-all-jobs",
-      "name": "📋 Diziyi Ayır (Test)",
-      "type": "n8n-nodes-base.splitOut",
-      "typeVersion": 1,
-      "position": [
-        660,
-        100
-      ]
-    },
-    {
-      "parameters": {
-        "operation": "limit",
-        "maxItems": 5
-      },
-      "id": "node-limit-jobs",
-      "name": "✂️ Sadece 1 İş Al (Spam Koruması)",
-      "type": "n8n-nodes-base.itemLists",
-      "typeVersion": 3,
-      "position": [
-        880,
-        100
-      ]
-    },
-    {
-      "parameters": {
-        "chatId": "={{ $env.TELEGRAM_CHAT_ID }}",
-        "text": "={{ '🗑️ *DÜŞÜK SKOR (Test)*\\n\\n' + '📌 *' + $json.job_title + '*\\n🏢 ' + $json.company_name + '\\n⭐ Skor: ' + $json.score + '/100\\n\\n❌ Neden: ' + ($json.match_reasons || []).join(', ') }}",
+        "text": "={{ '✅ *APPROVED – Final Email is Ready!*\\n\\n🔗 ' + $json.job_url + '\\n\\n' + ($json.message?.content || 'Email generation failed.') + '\\n\\n📌 You can now copy and send this!' }}",
         "additionalFields": {
           "parse_mode": "Markdown"
         }
       },
-      "id": "node-telegram-low-score",
-      "name": "📱 Telegram – Düşük Skor",
+      "id": "node-send-final-email",
+      "name": "📤 Telegram - Final Email Ready",
       "type": "n8n-nodes-base.telegram",
       "typeVersion": 1.2,
-      "position": [
-        2220,
-        600
-      ],
+      "position": [880, 640],
+      "credentials": {
+        "telegramApi": {
+          "id": "telegram-creds",
+          "name": "Telegram Bot"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $env.TELEGRAM_CHAT_ID }}",
+        "text": "❓ Command not recognized. Usage:\n/approve_<jobId>  →  To approve a cold email draft.",
+        "additionalFields": {}
+      },
+      "id": "node-unknown-command",
+      "name": "❓ Unknown Command",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [440, 800],
       "credentials": {
         "telegramApi": {
           "id": "telegram-creds",
@@ -499,249 +381,97 @@
     }
   ],
   "connections": {
-    "⏰ Her Sabah 09:00 Çalış": {
+    "⏰ Run Every Morning 09:00": {
       "main": [
-        [
-          {
-            "node": "🚀 Scraper'ı Başlat",
-            "type": "main",
-            "index": 0
-          }
-        ]
+        [{ "node": "🚀 Trigger Scraper", "type": "main", "index": 0 }]
       ]
     },
-    "🚀 Scraper'ı Başlat": {
+    "🚀 Trigger Scraper": {
       "main": [
-        [
-          {
-            "node": "⏳ 5 dk Bekle (Scraping)",
-            "type": "main",
-            "index": 0
-          }
-        ]
+        [{ "node": "⏳ Wait 5 min (Scraping)", "type": "main", "index": 0 }]
       ]
     },
-    "⏳ 5 dk Bekle (Scraping)": {
+    "⏳ Wait 5 min (Scraping)": {
       "main": [
-        [
-          {
-            "node": "📥 Yeni İşleri Çek",
-            "type": "main",
-            "index": 0
-          }
-        ]
+        [{ "node": "📥 Fetch New Jobs", "type": "main", "index": 0 }]
       ]
     },
-    "📥 Yeni İşleri Çek": {
+    "📥 Fetch New Jobs": {
       "main": [
-        [
-          {
-            "node": "🔍 Yeni İş Var mı?",
-            "type": "main",
-            "index": 0
-          }
-        ]
+        [{ "node": "🔍 Any New Jobs?", "type": "main", "index": 0 }]
       ]
     },
-    "🔍 Yeni İş Var mı?": {
+    "🔍 Any New Jobs?": {
+      "main": [
+        [{ "node": "📋 Split Jobs Array", "type": "main", "index": 0 }],
+        [{ "node": "📭 Notify No New Jobs", "type": "main", "index": 0 }]
+      ]
+    },
+    "📋 Split Jobs Array": {
+      "main": [
+        [{ "node": "✍️ Prepare LLM Prompt", "type": "main", "index": 0 }]
+      ]
+    },
+    "✍️ Prepare LLM Prompt": {
+      "main": [
+        [{ "node": "🤖 Ollama - Analyze Job", "type": "main", "index": 0 }]
+      ]
+    },
+    "🤖 Ollama - Analyze Job": {
+      "main": [
+        [{ "node": "📊 Parse LLM Analysis", "type": "main", "index": 0 }]
+      ]
+    },
+    "📊 Parse LLM Analysis": {
+      "main": [
+        [{ "node": "⭐ Score >= 50?", "type": "main", "index": 0 }]
+      ]
+    },
+    "⭐ Score >= 50?": {
       "main": [
         [
-          {
-            "node": "📋 Her İşi Ayır",
-            "type": "main",
-            "index": 0
-          }
+          { "node": "📱 Telegram - Job Alert", "type": "main", "index": 0 },
+          { "node": "📧 Telegram - Cold Email Draft", "type": "main", "index": 0 }
         ],
         [
-          {
-            "node": "📭 Yeni İş Yok Bildirimi",
-            "type": "main",
-            "index": 0
-          }
+          { "node": "📱 Telegram - Low Score Alert", "type": "main", "index": 0 }
         ]
       ]
     },
-    "📋 Her İşi Ayır": {
+    "📱 Telegram - Job Alert": {
       "main": [
-        [
-          {
-            "node": "✍️ LLM Prompt Hazırla",
-            "type": "main",
-            "index": 0
-          }
-        ]
+        [{ "node": "📊 Telegram - Daily Summary", "type": "main", "index": 0 }]
       ]
     },
-    "✍️ LLM Prompt Hazırla": {
+    "📱 Telegram - Low Score Alert": {
       "main": [
-        [
-          {
-            "node": "🤖 Ollama – İş Analizi",
-            "type": "main",
-            "index": 0
-          }
-        ]
+        [{ "node": "🚫 Skip Low Score", "type": "main", "index": 0 }]
       ]
     },
-    "🤖 Ollama – İş Analizi": {
+    "🤖 Listen for Telegram Commands": {
       "main": [
-        [
-          {
-            "node": "📊 Analizi Parse Et",
-            "type": "main",
-            "index": 0
-          }
-        ]
+        [{ "node": "🔍 Is /approve command?", "type": "main", "index": 0 }]
       ]
     },
-    "📊 Analizi Parse Et": {
+    "🔍 Is /approve command?": {
       "main": [
-        [
-          {
-            "node": "⭐ Skor ≥ 50?",
-            "type": "main",
-            "index": 0
-          }
-        ]
+        [{ "node": "📋 Extract Approval ID", "type": "main", "index": 0 }],
+        [{ "node": "❓ Unknown Command", "type": "main", "index": 0 }]
       ]
     },
-    "⭐ Skor ≥ 50?": {
+    "📋 Extract Approval ID": {
       "main": [
-        [
-          {
-            "node": "📱 Telegram – İş Bildirimi",
-            "type": "main",
-            "index": 0
-          },
-          {
-            "node": "📧 Telegram – Email Taslağı",
-            "type": "main",
-            "index": 0
-          }
-        ],
-        [
-          {
-            "node": "📱 Telegram – Düşük Skor",
-            "type": "main",
-            "index": 0
-          }
-        ]
+        [{ "node": "✉️ Ollama - Generate Final Email", "type": "main", "index": 0 }]
       ]
     },
-    "📱 Telegram – İş Bildirimi": {
+    "✉️ Ollama - Generate Final Email": {
       "main": [
-        [
-          {
-            "node": "📊 Telegram – Günlük Özet",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "🤖 Telegram Bot Dinle": {
-      "main": [
-        [
-          {
-            "node": "🔍 /approve Komutu mu?",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "🔍 /approve Komutu mu?": {
-      "main": [
-        [
-          {
-            "node": "📋 Onay Bilgisini Çıkar",
-            "type": "main",
-            "index": 0
-          }
-        ],
-        [
-          {
-            "node": "❓ Bilinmeyen Komut",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "📋 Onay Bilgisini Çıkar": {
-      "main": [
-        [
-          {
-            "node": "✉️ Ollama – Final Email Oluştur",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "✉️ Ollama – Final Email Oluştur": {
-      "main": [
-        [
-          {
-            "node": "📤 Telegram – Gönderilecek Email",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "▶️ Test: Son İşleri Tekrar İncele": {
-      "main": [
-        [
-          {
-            "node": "📥 Tüm İşleri Çek (Test)",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "📥 Tüm İşleri Çek (Test)": {
-      "main": [
-        [
-          {
-            "node": "📋 Diziyi Ayır (Test)",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "📋 Diziyi Ayır (Test)": {
-      "main": [
-        [
-          {
-            "node": "✂️ Sadece 1 İş Al (Spam Koruması)",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "✂️ Sadece 1 İş Al (Spam Koruması)": {
-      "main": [
-        [
-          {
-            "node": "✍️ LLM Prompt Hazırla",
-            "type": "main",
-            "index": 0
-          }
-        ]
+        [{ "node": "📤 Telegram - Final Email Ready", "type": "main", "index": 0 }]
       ]
     }
   },
-  "pinData": {},
   "settings": {
     "executionOrder": "v1"
   },
-  "staticData": null,
-  "tags": [],
-  "triggerCount": 2,
-  "updatedAt": "2026-04-14T20:15:00.000Z",
-  "versionId": "2"
+  "versionId": "5"
 }

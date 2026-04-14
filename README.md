@@ -26,19 +26,21 @@ This repository automates the task of scraping LinkedIn job postings, analyzing 
 2. **Configure Environment:**
    Create a `.env` file in the root directory:
    ```env
-   SENDER_EMAIL=your_email@gmail.com
-   EMAIL_PASSWORD=your_app_password
-   RECEIVER_EMAIL=your_receive_email@gmail.com
+   SENDER_EMAIL=your_email@gmail.com        # (OPTIONAL - Will be used later for Easy Apply Phase)
+   EMAIL_PASSWORD=your_app_password         # (OPTIONAL)
+   RECEIVER_EMAIL=your_receive_email@gmail.com # (OPTIONAL)
    TELEGRAM_BOT_TOKEN=your_bot_token_from_botfather
    TELEGRAM_CHAT_ID=your_chat_id
+   OLLAMA_MODEL=qwen2.5:14b                 # Target Ollama model
    ```
-   *Tip: Run `python3 get_chat_id.py` if you don't know your chat ID!*
+   *Tip: Run `python3 get_chat_id.py` if you don't know your chat ID! Note: Email configurations are currently optional because direct applicant emails are rarely in the job description. Real integrations will be built during the upcoming Easy Apply/LinkedIn messaging phase.*
 
 3. **Update Your CV:**
    Drop your latest CV (`.pdf`) into the directory and run the CV Agent:
    ```bash
    python3 update_cv_agent.py your_cv.pdf
    ```
+   > **⚠️ IMPORTANT:** Because PDF parsing can sometimes fail or miss complex layouts, **always manually check and fix the generated `cv_profile.json`** after running this script for the first time!
 
 4. **Start the Pipeline:**
    ```bash

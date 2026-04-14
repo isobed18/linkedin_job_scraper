@@ -26,19 +26,21 @@ Bu proje, LinkedIn iş ilanlarını otomatik olarak çekip yerel bir dil modeli 
 2. **Çevre Değişkenleri Set Edin (.env):**
    Ana klasör içinde `.env` adında bir dosya oluşturup doldurun:
    ```env
-   SENDER_EMAIL=sizin_mailiniz@gmail.com
-   EMAIL_PASSWORD=google_uygulama_sifreniz
-   RECEIVER_EMAIL=alici_mail@gmail.com
+   SENDER_EMAIL=sizin_mailiniz@gmail.com    # (OPSİYONEL - 2. Fazda kullanılacaktır)
+   EMAIL_PASSWORD=google_uygulama_sifreniz  # (OPSİYONEL)
+   RECEIVER_EMAIL=alici_mail@gmail.com      # (OPSİYONEL)
    TELEGRAM_BOT_TOKEN=botfatherdan_alinan_token
    TELEGRAM_CHAT_ID=telegram_chat_idniz
+   OLLAMA_MODEL=qwen2.5:14b                 # Kullanılacak modelin adı
    ```
-   *Not: Chat ID'nizi bilmiyorsanız telegram botunuza mesaj atıp `python3 get_chat_id.py` çalıştırın.*
+   *Not: Chat ID'nizi bilmiyorsanız telegram botunuza mesaj atıp `python3 get_chat_id.py` çalıştırın. Ayrıca e-posta alanları şimdilik kullanımı zorunlu değildir; ilan içlerinde e-posta bulmak çok nadir olduğundan, e-posta fonksiyonu önümüzdeki planlanan "Easy Apply/Mesajlaşma" otomasyon sürümünde aktif edilecektir.*
 
 3. **CV'nizi Güncelleyin:**
    Son yeteneklerinizi içeren PDF CV'nizi klasöre atın ve ajanı tetikleyin:
    ```bash
    python3 update_cv_agent.py benim_cv.pdf
    ```
+   > **⚠️ DİKKAT:** PDF okuyucu format kargaşasından dolayı bazı satırları yanlış algılayabilir. Ajan kodu çalıştırdıktan sonra her kelimenin tam kaydedildiğine emin olmak için **mutlaka `cv_profile.json` dosyanızı içine girerek düzenleyin/kontrol edin**!
 
 4. **Sistemi Başlatın:**
    ```bash

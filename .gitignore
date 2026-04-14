@@ -7,3 +7,6 @@ seen_jobs.json
 *.txt
 *.pyc
 trigger_api.log
+*.pdf
+*:Zone.Identifier
+git_push.sh
