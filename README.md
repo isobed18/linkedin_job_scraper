@@ -17,10 +17,13 @@ This repository automates the task of scraping LinkedIn job postings, analyzing 
 
 ## Quick Setup
 
-1. **Clone the repository:**
+1. **Clone the repository, create a virtual environment, and install dependencies:**
    ```bash
    git clone https://github.com/isobed18/linkedin_job_scraper.git
    cd linkedin_job_scraper
+   python3 -m venv venv
+   source venv/bin/activate
+   pip install -r requirements.txt
    ```
 
 2. **Configure Environment:**
