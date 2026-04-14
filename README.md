@@ -1,7 +1,11 @@
 # LinkedIn Job Automation Pipeline 🚀
 
 This repository automates the task of scraping LinkedIn job postings, analyzing them natively via a local LLM (Ollama), and sending detailed actionable alerts directly to Telegram. It creates a robust, fully automated job application pipeline.
+## 📺 Demo Video
 
+[![LinkedIn Job Scraper Demo](https://img.youtube.com/vi/wYfv8mUC_YY/0.jpg)](https://www.youtube.com/watch?v=wYfv8mUC_YY)
+
+*Watch the end-to-end automation: Custom Scraping → AI Analysis (Ollama) → Telegram Notification.*
 ## Features
 - **Headless-Resilient Scraping**: Uses a persistent Chrome profile on your host machine to sidestep LinkedIn's login captchas.
 - **Agentic CV Parsing**: Reads your PDF CV and automatically structures it into a uniform JSON schema using a local LLM agent.
