@@ -1,0 +1,477 @@
+{
+  "name": "LinkedIn Job Pipeline – Production (English)",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "0 9 * * *"
+            }
+          ]
+        }
+      },
+      "id": "node-schedule-trigger",
+      "name": "⏰ Run Every Morning 09:00",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [0, 300]
+    },
+    {
+      "parameters": {
+        "url": "http://host.docker.internal:8000/run-scraper",
+        "options": {}
+      },
+      "id": "node-run-scraper",
+      "name": "🚀 Trigger Scraper",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [240, 300]
+    },
+    {
+      "parameters": {
+        "unit": "seconds",
+        "value": 300
+      },
+      "id": "node-wait-scraper",
+      "name": "⏳ Wait 5 min (Scraping)",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1,
+      "position": [460, 300],
+      "webhookId": "wait-scraper-done"
+    },
+    {
+      "parameters": {
+        "url": "http://host.docker.internal:8000/new-jobs",
+        "options": {}
+      },
+      "id": "node-get-new-jobs",
+      "name": "📥 Fetch New Jobs",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [680, 300]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "check-new-count",
+              "leftValue": "={{ $json.new_count }}",
+              "rightValue": 0,
+              "operator": {
+                "type": "number",
+                "operation": "gt"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "node-check-jobs-exist",
+      "name": "🔍 Any New Jobs?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [900, 300]
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $env.TELEGRAM_CHAT_ID }}",
+        "text": "😴 LinkedIn scraper executed, but no new jobs were found today.",
+        "additionalFields": {}
+      },
+      "id": "node-no-jobs-notify",
+      "name": "📭 Notify No New Jobs",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [1120, 480],
+      "credentials": {
+        "telegramApi": {
+          "id": "telegram-creds",
+          "name": "Telegram Bot"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "fieldToSplitOut": "new_jobs",
+        "include": "allOtherFields",
+        "options": {}
+      },
+      "id": "node-split-jobs",
+      "name": "📋 Split Jobs Array",
+      "type": "n8n-nodes-base.splitOut",
+      "typeVersion": 1,
+      "position": [1120, 300]
+    },
+    {
+      "parameters": {
+        "jsCode": "const results = [];\nfor (const item of $input.all()) {\n  const job = item.json.jobs || item.json.new_jobs || item.json;\n  const cvText = item.json.cv_data || job.cv_data || 'CV Not Provided';\n  \n  const systemPrompt = `You are an expert career advisor and job application assistant.\\n\\nCANDIDATE CV PROFILE:\\n${cvText}\\n\\nYour Task:\\n1. Evaluate the match between the candidate's CV and the provided job description.\\n2. Provide a match score (0-100).\\n3. Explain the verdict (why it's a good/bad match based on the CV vs Job Match).\\n4. Write a personalized cold email draft targeting the recruiter/hiring manager based on the CV details.\\n5. List actionable application tips.\\n\\nSTRICT RULE: You MUST answer ONLY in this exact JSON format. No extra text, no markdown wrapping, just valid JSON:\\n{\"score\": 75, \"verdict\": \"GOOD MATCH\", \"match_reasons\": [\"reason1\", \"reason2\"], \"missing_skills\": [\"missing_skill1\"], \"cold_email\": {\"subject\": \"subject line text\", \"body\": \"email body text\"}, \"tips\": [\"tip1\", \"tip2\"]}`;\n\n  const userPrompt = `JOB DETAILS:\\nTitle: ${job.job_title || 'Unknown'}\\nCompany: ${job.company_name || 'Unknown'}\\nLocation: ${job.location || 'Unknown'}\\nURL: ${job.job_url || ''}\\n\\nJOB DESCRIPTION:\\n${(job.job_description || 'No description').substring(0, 2500)}\\n\\nCOMPANY DESCRIPTION:\\n${(job.company_description || 'No details').substring(0, 800)}`;\n\n  results.push({\n    json: {\n      ...job,\n      system_prompt: systemPrompt,\n      user_prompt: userPrompt\n    }\n  });\n}\nreturn results;"
+      },
+      "id": "node-prepare-prompt",
+      "name": "✍️ Prepare LLM Prompt",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1340, 300]
+    },
+    {
+      "parameters": {
+        "url": "http://host.docker.internal:11434/api/chat",
+        "method": "POST",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ model: 'qwen2.5:14b', messages: [ { role: 'system', content: $json.system_prompt }, { role: 'user', content: $json.user_prompt } ], stream: false, format: 'json' }) }}",
+        "options": {
+          "timeout": 180000
+        }
+      },
+      "id": "node-ollama-analyze",
+      "name": "🤖 Ollama - Analyze Job",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1560, 300]
+    },
+    {
+      "parameters": {
+        "jsCode": "const results = [];\nconst ollamaItems = $input.all();\nconst promptItems = $(\"✍️ Prepare LLM Prompt\").all();\n\nfor (let i = 0; i < ollamaItems.length; i++) {\n  const ollamaResponse = ollamaItems[i].json;\n  const originalJob = promptItems[i]?.json || {};\n\n  let analysis = {};\n  try {\n    const rawContent = ollamaResponse.message?.content || '{}';\n    const cleaned = rawContent.replace(/```json\\n?/g, '').replace(/```\\n?/g, '').trim();\n    const jsonMatch = cleaned.match(/\\{[\\s\\S]*\\}/);\n    if (jsonMatch) {\n      analysis = JSON.parse(jsonMatch[0]);\n    } else {\n      throw new Error(\"No JSON found.\");\n    }\n  } catch (e) {\n    analysis = {\n      score: 0,\n      verdict: 'PARSE ERROR',\n      match_reasons: ['LLM output parsing failed: ' + e.message],\n      missing_skills: [],\n      cold_email: { subject: '', body: '' },\n      tips: []\n    };\n  }\n\n  results.push({\n    json: {\n      ...originalJob,\n      score: Number(analysis.score) || 0,\n      verdict: analysis.verdict || 'UNKNOWN',\n      match_reasons: analysis.match_reasons || [],\n      missing_skills: analysis.missing_skills || [],\n      cold_email_subject: analysis.cold_email?.subject || '',\n      cold_email_body: analysis.cold_email?.body || '',\n      tips: analysis.tips || []\n    }\n  });\n}\nreturn results;"
+      },
+      "id": "node-parse-analysis",
+      "name": "📊 Parse LLM Analysis",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1780, 300]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "check-score",
+              "leftValue": "={{ $json.score }}",
+              "rightValue": 50,
+              "operator": {
+                "type": "number",
+                "operation": "gte"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "node-filter-score",
+      "name": "⭐ Score >= 50?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [2000, 300]
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $env.TELEGRAM_CHAT_ID }}",
+        "text": "={{ '🎯 *NEW SUITABLE JOB MATCH*\\n\\n' + '📌 *' + $json.job_title + '*\\n' + '🏢 ' + $json.company_name + '\\n' + '📍 ' + $json.location + '\\n\\n' + '⭐ *Match Score: ' + $json.score + '/100* → ' + $json.verdict + '\\n\\n' + '✅ *Strengths:*\\n' + ($json.match_reasons || []).map(r => '• ' + r).join('\\n') + '\\n\\n' + ($json.missing_skills && $json.missing_skills.length > 0 ? '⚠️ *Missing Skills:* ' + $json.missing_skills.join(', ') + '\\n\\n' : '') + '💡 *Recommendations:*\\n' + ($json.tips || []).map(t => '• ' + t).join('\\n') + '\\n\\n' + '📧 *Subject:* ' + $json.cold_email_subject + '\\n\\n' + '🔗 *[BAŞVURU LİNKİ](' + $json.job_url + ')*' }}",
+        "additionalFields": {
+          "parse_mode": "Markdown"
+        }
+      },
+      "id": "node-telegram-job-notify",
+      "name": "📱 Telegram - Job Alert",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [2220, 160],
+      "credentials": {
+        "telegramApi": {
+          "id": "telegram-creds",
+          "name": "Telegram Bot"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $env.TELEGRAM_CHAT_ID }}",
+        "text": "={{ '📧 *COLD EMAIL DRAFT*\\n└ ' + $json.job_title + ' @ ' + $json.company_name + '\\n\\n*Subject:* ' + $json.cold_email_subject + '\\n\\n' + $json.cold_email_body + '\\n\\nReply with: /approve_' + ($json.job_url.match(/\\/jobs\\/view\\/(\\d+)/) ? $json.job_url.match(/\\/jobs\\/view\\/(\\d+)/)[1] : 'xxx') + ' to generate final email.' }}",
+        "additionalFields": {
+          "parse_mode": "Markdown"
+        }
+      },
+      "id": "node-telegram-email-draft",
+      "name": "📧 Telegram - Cold Email Draft",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [2220, 300],
+      "credentials": {
+        "telegramApi": {
+          "id": "telegram-creds",
+          "name": "Telegram Bot"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $env.TELEGRAM_CHAT_ID }}",
+        "text": "={{ '🗑️ *LOW SCORE (Filtered Out)*\\n\\n' + '📌 *' + $json.job_title + '*\\n🏢 ' + $json.company_name + '\\n⭐ Score: ' + $json.score + '/100\\n\\n❌ Reason: ' + ($json.match_reasons || []).join(', ') + '\\n\\n🔗 *[BAŞVURU LİNKİ](' + $json.job_url + ')*' }}",
+        "additionalFields": {
+          "parse_mode": "Markdown"
+        }
+      },
+      "id": "node-telegram-low-score",
+      "name": "📱 Telegram - Low Score Alert",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [2220, 600],
+      "credentials": {
+        "telegramApi": {
+          "id": "telegram-creds",
+          "name": "Telegram Bot"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const results = [];\nfor (const item of $input.all()) {\n  console.log(`Skipped low score (${item.json.score}/100): ${item.json.job_title}`);\n  results.push(item);\n}\nreturn results;"
+      },
+      "id": "node-skip-low-score",
+      "name": "🚫 Skip Low Score",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [2440, 600]
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $env.TELEGRAM_CHAT_ID }}",
+        "text": "={{ '✅ *Daily Report Completed*\\n📅 ' + new Date().toLocaleDateString('en-US') }}",
+        "additionalFields": {
+          "parse_mode": "Markdown"
+        }
+      },
+      "id": "node-telegram-summary",
+      "name": "📊 Telegram - Daily Summary",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [2440, 300],
+      "credentials": {
+        "telegramApi": {
+          "id": "telegram-creds",
+          "name": "Telegram Bot"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "updates": ["message"],
+        "additionalFields": {}
+      },
+      "id": "node-telegram-webhook",
+      "name": "🤖 Listen for Telegram Commands",
+      "type": "n8n-nodes-base.telegramTrigger",
+      "typeVersion": 1.1,
+      "position": [0, 700],
+      "webhookId": "telegram-bot-listener",
+      "credentials": {
+        "telegramApi": {
+          "id": "telegram-creds",
+          "name": "Telegram Bot"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "check-approve-cmd",
+              "leftValue": "={{ $json.message?.text || '' }}",
+              "rightValue": "/approve_",
+              "operator": {
+                "type": "string",
+                "operation": "startsWith"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "node-check-approve",
+      "name": "🔍 Is /approve command?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [220, 700]
+    },
+    {
+      "parameters": {
+        "jsCode": "const results = [];\nfor (const item of $input.all()) {\n  const text = item.json.message?.text || '';\n  const match = text.match(/^\\/approve_(\\d+)/);\n  const jobId = match ? match[1] : null;\n\n  if (!jobId) {\n    results.push({ json: { error: 'Job ID not found', text: text } });\n    continue;\n  }\n\n  results.push({\n    json: {\n      job_id: jobId,\n      job_url: 'https://www.linkedin.com/jobs/view/' + jobId + '/',\n      approved: true,\n      approved_at: new Date().toISOString()\n    }\n  });\n}\nreturn results;"
+      },
+      "id": "node-extract-approve",
+      "name": "📋 Extract Approval ID",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [440, 640]
+    },
+    {
+      "parameters": {
+        "url": "http://host.docker.internal:11434/api/chat",
+        "method": "POST",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ model: 'qwen2.5:14b', messages: [ { role: 'system', content: 'You are a career advisor. Write a final cold email for the user. Tone: friendly, concise, professional. ONLY output the email text.' }, { role: 'user', content: 'Job URL: ' + $json.job_url + ' – Write the final cold email for this application.' } ], stream: false }) }}",
+        "options": {
+          "timeout": 180000
+        }
+      },
+      "id": "node-generate-final-email",
+      "name": "✉️ Ollama - Generate Final Email",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [660, 640]
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $env.TELEGRAM_CHAT_ID }}",
+        "text": "={{ '✅ *APPROVED – Final Email is Ready!*\\n\\n🔗 ' + $json.job_url + '\\n\\n' + ($json.message?.content || 'Email generation failed.') + '\\n\\n📌 You can now copy and send this!' }}",
+        "additionalFields": {
+          "parse_mode": "Markdown"
+        }
+      },
+      "id": "node-send-final-email",
+      "name": "📤 Telegram - Final Email Ready",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [880, 640],
+      "credentials": {
+        "telegramApi": {
+          "id": "telegram-creds",
+          "name": "Telegram Bot"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $env.TELEGRAM_CHAT_ID }}",
+        "text": "❓ Command not recognized. Usage:\n/approve_<jobId>  →  To approve a cold email draft.",
+        "additionalFields": {}
+      },
+      "id": "node-unknown-command",
+      "name": "❓ Unknown Command",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [440, 800],
+      "credentials": {
+        "telegramApi": {
+          "id": "telegram-creds",
+          "name": "Telegram Bot"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "⏰ Run Every Morning 09:00": {
+      "main": [
+        [{ "node": "🚀 Trigger Scraper", "type": "main", "index": 0 }]
+      ]
+    },
+    "🚀 Trigger Scraper": {
+      "main": [
+        [{ "node": "⏳ Wait 5 min (Scraping)", "type": "main", "index": 0 }]
+      ]
+    },
+    "⏳ Wait 5 min (Scraping)": {
+      "main": [
+        [{ "node": "📥 Fetch New Jobs", "type": "main", "index": 0 }]
+      ]
+    },
+    "📥 Fetch New Jobs": {
+      "main": [
+        [{ "node": "🔍 Any New Jobs?", "type": "main", "index": 0 }]
+      ]
+    },
+    "🔍 Any New Jobs?": {
+      "main": [
+        [{ "node": "📋 Split Jobs Array", "type": "main", "index": 0 }],
+        [{ "node": "📭 Notify No New Jobs", "type": "main", "index": 0 }]
+      ]
+    },
+    "📋 Split Jobs Array": {
+      "main": [
+        [{ "node": "✍️ Prepare LLM Prompt", "type": "main", "index": 0 }]
+      ]
+    },
+    "✍️ Prepare LLM Prompt": {
+      "main": [
+        [{ "node": "🤖 Ollama - Analyze Job", "type": "main", "index": 0 }]
+      ]
+    },
+    "🤖 Ollama - Analyze Job": {
+      "main": [
+        [{ "node": "📊 Parse LLM Analysis", "type": "main", "index": 0 }]
+      ]
+    },
+    "📊 Parse LLM Analysis": {
+      "main": [
+        [{ "node": "⭐ Score >= 50?", "type": "main", "index": 0 }]
+      ]
+    },
+    "⭐ Score >= 50?": {
+      "main": [
+        [
+          { "node": "📱 Telegram - Job Alert", "type": "main", "index": 0 },
+          { "node": "📧 Telegram - Cold Email Draft", "type": "main", "index": 0 }
+        ],
+        [
+          { "node": "📱 Telegram - Low Score Alert", "type": "main", "index": 0 }
+        ]
+      ]
+    },
+    "📱 Telegram - Job Alert": {
+      "main": [
+        [{ "node": "📊 Telegram - Daily Summary", "type": "main", "index": 0 }]
+      ]
+    },
+    "📱 Telegram - Low Score Alert": {
+      "main": [
+        [{ "node": "🚫 Skip Low Score", "type": "main", "index": 0 }]
+      ]
+    },
+    "🤖 Listen for Telegram Commands": {
+      "main": [
+        [{ "node": "🔍 Is /approve command?", "type": "main", "index": 0 }]
+      ]
+    },
+    "🔍 Is /approve command?": {
+      "main": [
+        [{ "node": "📋 Extract Approval ID", "type": "main", "index": 0 }],
+        [{ "node": "❓ Unknown Command", "type": "main", "index": 0 }]
+      ]
+    },
+    "📋 Extract Approval ID": {
+      "main": [
+        [{ "node": "✉️ Ollama - Generate Final Email", "type": "main", "index": 0 }]
+      ]
+    },
+    "✉️ Ollama - Generate Final Email": {
+      "main": [
+        [{ "node": "📤 Telegram - Final Email Ready", "type": "main", "index": 0 }]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "4"
+}

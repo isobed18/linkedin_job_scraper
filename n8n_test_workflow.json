@@ -1,0 +1,68 @@
+{
+  "name": "LinkedIn Pipeline – TEST Manual Trigger",
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "node-manual-trigger",
+      "name": "▶️ Manual Test Trigger",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [0, 80]
+    },
+    {
+      "parameters": {
+        "url": "http://host.docker.internal:8000/jobs",
+        "options": {}
+      },
+      "id": "node-get-all-jobs",
+      "name": "📥 Fetch All Jobs (Test)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [240, 80]
+    },
+    {
+      "parameters": {
+        "fieldToSplitOut": "jobs",
+        "include": "allOtherFields",
+        "options": {}
+      },
+      "id": "node-split-all-jobs",
+      "name": "📋 Split Array (Test)",
+      "type": "n8n-nodes-base.splitOut",
+      "typeVersion": 1,
+      "position": [460, 80]
+    },
+    {
+      "parameters": {
+        "operation": "limit",
+        "maxItems": 5
+      },
+      "id": "node-limit-jobs",
+      "name": "✂️ Limit Jobs Count (Test)",
+      "type": "n8n-nodes-base.itemLists",
+      "typeVersion": 3,
+      "position": [680, 80]
+    }
+  ],
+  "connections": {
+    "▶️ Manual Test Trigger": {
+      "main": [
+        [{ "node": "📥 Fetch All Jobs (Test)", "type": "main", "index": 0 }]
+      ]
+    },
+    "📥 Fetch All Jobs (Test)": {
+      "main": [
+        [{ "node": "📋 Split Array (Test)", "type": "main", "index": 0 }]
+      ]
+    },
+    "📋 Split Array (Test)": {
+      "main": [
+        [{ "node": "✂️ Limit Jobs Count (Test)", "type": "main", "index": 0 }]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "1"
+}

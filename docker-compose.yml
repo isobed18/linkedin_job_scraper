@@ -1,0 +1,32 @@
+services:
+  n8n:
+    image: docker.n8n.io/n8nio/n8n:latest
+    container_name: n8n_noban
+    restart: unless-stopped
+    ports:
+      - "5678:5678"
+    volumes:
+      - n8n_data:/home/node/.n8n
+      - .:/home/node/linkedin_noban
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    environment:
+      - N8N_HOST=0.0.0.0
+      - N8N_PORT=5678
+      - N8N_PROTOCOL=http
+      - N8N_RUNNERS_ENABLED=true
+      - N8N_RUNNERS_TIMEOUT=300
+      - WEBHOOK_URL=http://localhost:5678/
+      - TELEGRAM_CHAT_ID=${TELEGRAM_CHAT_ID}
+      # $env.XXX erişimine izin ver
+      - N8N_BLOCK_ENV_ACCESS_IN_NODE=false
+
+# trigger-api Docker'da ÇALIŞMAZ çünkü Selenium + Chrome host'ta kurulu.
+# Host (WSL) üzerinde elle başlat:
+#   cd /home/isobed18/projects/linkedin_noban
+#   venv/bin/python3 trigger.py
+# n8n ona host.docker.internal:8000 üzerinden erişir.
+
+volumes:
+  n8n_data:
+    external: true
